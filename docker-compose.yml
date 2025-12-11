@@ -1,0 +1,86 @@
+version: '3.8'
+services:
+  # Databases
+  postgres:
+    image: postgres:13
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:5
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+  # User Service
+  user-service:
+    build: ./backend/user-service
+    ports:
+      - "3001:3001"
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=userdb
+      - DB_USER=admin
+      - DB_PASSWORD=password
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  # Product Service
+  product-service:
+    build: ./backend/product-service
+    ports:
+      - "3002:3002"
+    environment:
+      - MONGODB_URI=mongodb://admin:password@mongodb:27017/productdb?authSource=admin
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  # Order Service
+  order-service:
+    build: ./backend/order-service
+    ports:
+      - "3003:3003"
+    environment:
+      - MONGODB_URI=mongodb://admin:password@mongodb:27017/orderdb?authSource=admin
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  # API Gateway
+  api-gateway:
+    build: ./backend/api-gateway
+    ports:
+      - "3000:3000"
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  mongodb_data:
